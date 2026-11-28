@@ -1,25 +1,18 @@
 // Work out the size an image ends up at after fitting inside maxWidth x maxHeight.
 // Kept separate from optimizeImage so the maths can be tested without a canvas.
-// The long side is scaled down to its limit and the other side follows, so the
-// aspect ratio never changes. Images that already fit come back untouched.
+// I scale by whichever limit is tighter, so the result always fits inside
+// both limits and the shape never changes. The old version only looked at
+// the long side, so a wide photo could come out taller than the height
+// limit when the two limits were different. Images that already fit come
+// back untouched.
 export function computeImageSize(
   width: number,
   height: number,
   maxWidth: number = 800,
   maxHeight: number = 800
 ): { width: number; height: number } {
-  if (width > height) {
-    if (width > maxWidth) {
-      height *= maxWidth / width;
-      width = maxWidth;
-    }
-  } else {
-    if (height > maxHeight) {
-      width *= maxHeight / height;
-      height = maxHeight;
-    }
-  }
-  return { width, height };
+  const scale = Math.min(1, maxWidth / width, maxHeight / height);
+  return { width: width * scale, height: height * scale };
 }
 
 /**

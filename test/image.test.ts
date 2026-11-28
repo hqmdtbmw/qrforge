@@ -30,3 +30,16 @@ test("custom limits are respected", () => {
 test("the defaults are 800 by 800", () => {
   assert.deepEqual(computeImageSize(1600, 900), { width: 800, height: 450 });
 });
+
+test("different width and height limits both hold, whichever side is tighter", () => {
+  // A wide photo against a short height limit: the old maths scaled by the
+  // long side only and came out 800 by 711, taller than the 400 limit.
+  assert.deepEqual(computeImageSize(900, 800, 800, 400), { width: 450, height: 400 });
+  // A tall photo against a narrow width limit: the old maths came out
+  // 444 wide, wider than the 400 limit.
+  assert.deepEqual(computeImageSize(500, 900, 400, 800), { width: 400, height: 720 });
+  // A wide photo against a short height limit, the other way round.
+  assert.deepEqual(computeImageSize(1000, 300, 800, 200), { width: 666.6666666666666, height: 200 });
+  // A photo that already fits inside different limits is left alone.
+  assert.deepEqual(computeImageSize(800, 400, 800, 400), { width: 800, height: 400 });
+});
