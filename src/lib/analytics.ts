@@ -122,3 +122,50 @@ export function countByOs(scans: ScanLike[]): { name: string; value: number }[] 
   });
   return Object.entries(os).map(([name, value]) => ({ name, value }));
 }
+
+// One CSV cell, quoted only when it has to be. A cell with a comma, a
+// quote or a line break gets wrapped in quotes, and any quote inside it
+// is doubled, so a city like Lagos, Nigeria or a name with a quote in it
+// still opens as one cell in a spreadsheet.
+export function csvCell(value: string): string {
+  if (/[",\n\r]/.test(value)) {
+    return '"' + value.replace(/"/g, '""') + '"';
+  }
+  return value;
+}
+
+// The scans the dashboard is showing, as CSV text. One row per scan:
+// date, code name, device, browser, OS, location. The location is city
+// and country together, which is why the quoting above matters. A scan
+// with no date leaves the date cell blank instead of inventing one.
+export function scansToCsv(scans: ScanLike[], codeName: string): string {
+  const header = ["Date", "Code", "Device", "Browser", "OS", "Location"].join(",");
+  const rows = scans.map((scan) => {
+    const date = scanDate(scan);
+    const location =
+      [scan.location?.city, scan.location?.country].filter(Boolean).join(", ") || "Unknown";
+    return [
+      date ? format(date, "yyyy-MM-dd HH:mm") : "",
+      codeName,
+      scan.device?.type || "desktop",
+      scan.device?.browser || "Unknown",
+      scan.device?.os || "Unknown",
+      location,
+    ]
+      .map(csvCell)
+      .join(",");
+  });
+  return [header, ...rows].join("\n") + "\n";
+}
+
+// The file name for that CSV, with the code name and the date range in
+// it, so a download from last week does not overwrite this week's.
+export function scansCsvFilename(codeName: string, start: Date, end: Date): string {
+  const slug =
+    codeName
+      .toLowerCase()
+      .trim()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "") || "qr-code";
+  return `qrforge-scans-${slug}-${format(start, "yyyy-MM-dd")}-to-${format(end, "yyyy-MM-dd")}.csv`;
+}

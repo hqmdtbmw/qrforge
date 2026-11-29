@@ -9,6 +9,9 @@ import {
   topBrowsers,
   hourlyCounts,
   countByOs,
+  csvCell,
+  scansToCsv,
+  scansCsvFilename,
   type ScanLike,
 } from "../src/lib/analytics.ts";
 
@@ -179,4 +182,57 @@ test("operating systems are counted, missing ones are Unknown", () => {
     { name: "iOS", value: 1 },
     { name: "Unknown", value: 1 },
   ]);
+});
+
+test("a plain csv cell is left alone", () => {
+  assert.equal(csvCell("Chrome"), "Chrome");
+  assert.equal(csvCell(""), "");
+});
+
+test("a csv cell with a comma or a line break gets quoted", () => {
+  assert.equal(csvCell("Lagos, Nigeria"), '"Lagos, Nigeria"');
+  assert.equal(csvCell("line one\nline two"), '"line one\nline two"');
+});
+
+test("a quote inside a csv cell is doubled and the cell is quoted", () => {
+  assert.equal(csvCell('say "hi"'), '"say ""hi"""');
+});
+
+test("the scans csv has the right header and one row per scan", () => {
+  const scans = [
+    scan("2026-11-28T10:00:00", {
+      device: { type: "mobile", browser: "Chrome", os: "Android" },
+      location: { city: "Lagos", country: "Nigeria" },
+    }),
+    scan("2026-11-28T11:30:00", {
+      device: { type: "desktop", browser: "Firefox", os: "Windows" },
+      location: { country: "Ghana" },
+    }),
+  ];
+  const csv = scansToCsv(scans, "My Menu");
+  const lines = csv.split("\n").filter((line) => line.length > 0);
+  assert.equal(lines[0], "Date,Code,Device,Browser,OS,Location");
+  assert.equal(lines[1], '2026-11-28 10:00,My Menu,mobile,Chrome,Android,"Lagos, Nigeria"');
+  assert.equal(lines[2], "2026-11-28 11:30,My Menu,desktop,Firefox,Windows,Ghana");
+  assert.equal(lines.length, 3);
+});
+
+test("a scan with no date leaves the date cell blank in the csv", () => {
+  const csv = scansToCsv([{}], "My Menu");
+  const lines = csv.split("\n").filter((line) => line.length > 0);
+  assert.equal(lines[1], ",My Menu,desktop,Unknown,Unknown,Unknown");
+});
+
+test("an empty scan list still gives a csv with just the header", () => {
+  assert.equal(scansToCsv([], "My Menu"), "Date,Code,Device,Browser,OS,Location\n");
+});
+
+test("the csv filename carries the code name and the date range", () => {
+  const name = scansCsvFilename("My Menu!", new Date("2026-11-23"), new Date("2026-11-29"));
+  assert.equal(name, "qrforge-scans-my-menu-2026-11-23-to-2026-11-29.csv");
+});
+
+test("the csv filename falls back when the code has no name to use", () => {
+  const name = scansCsvFilename("!!!", new Date("2026-11-23"), new Date("2026-11-29"));
+  assert.equal(name, "qrforge-scans-qr-code-2026-11-23-to-2026-11-29.csv");
 });

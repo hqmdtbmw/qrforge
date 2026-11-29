@@ -22,6 +22,8 @@ import {
   countByOs,
   filterScansByDateRange,
   hourlyCounts,
+  scansCsvFilename,
+  scansToCsv,
   topBrowsers,
   topLocations,
   trendByDay,
@@ -206,6 +208,17 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ qrId, qr
     } finally {
       setIsExporting(null);
     }
+  };
+
+  const handleDownloadCsv = () => {
+    if (filteredScans.length === 0) return;
+    const blob = new Blob([scansToCsv(filteredScans, qrName)], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = scansCsvFilename(qrName, parseISO(dateRange.start), parseISO(dateRange.end));
+    a.click();
+    URL.revokeObjectURL(url);
   };
 
   const handleDownloadReport = async () => {
@@ -1015,6 +1028,22 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ qrId, qr
                   <span className="text-[8px] font-black uppercase">PDF Report</span>
                   <span className="text-[6px] text-muted-foreground">Branded report</span>
                 </button>
+              </div>
+
+              <div className="border-t border-border pt-3 space-y-1.5">
+                <button
+                  onClick={handleDownloadCsv}
+                  disabled={filteredScans.length === 0}
+                  className="w-full flex items-center justify-center gap-1.5 px-3 py-2 bg-secondary/20 rounded-lg border border-border hover:bg-secondary/40 transition-colors disabled:opacity-50 text-[8px] font-black uppercase tracking-widest"
+                >
+                  <Download className="w-3 h-3 text-green-600" />
+                  Download CSV
+                </button>
+                <p className="text-[7px] text-muted-foreground text-center">
+                  {filteredScans.length === 0
+                    ? 'No scans in this date range, so there is nothing to download.'
+                    : `Downloads the ${filteredScans.length} scans shown above as a CSV, right in your browser, no server needed.`}
+                </p>
               </div>
             </div>
           )}
