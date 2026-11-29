@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildPaynowPayload, buildPromptpayPayload, buildQrPayload, buildPixPayload } from "../src/lib/qrPayload.ts";
+import { buildPaynowPayload, buildPromptpayPayload, buildQrPayload, buildPixPayload, socialProfileUrl } from "../src/lib/qrPayload.ts";
 import { crc16 } from "../src/lib/utils.ts";
 
 test("text and link pass their field straight through", () => {
@@ -82,6 +82,35 @@ test("social handles strip a leading @, once", () => {
   assert.equal(buildQrPayload("instagram", { text: "@mdtbmw" }), "https://instagram.com/mdtbmw");
   assert.equal(buildQrPayload("twitter", { text: "mdtbmw" }), "https://twitter.com/mdtbmw");
   assert.equal(buildQrPayload("linkedin", { text: "mdtbmw" }), "https://linkedin.com/in/mdtbmw");
+});
+
+test("a pasted profile link is used as it is, not glued onto the base", () => {
+  assert.equal(
+    buildQrPayload("instagram", { text: "https://instagram.com/mdtbmw" }),
+    "https://instagram.com/mdtbmw"
+  );
+  assert.equal(
+    buildQrPayload("twitter", { text: "https://twitter.com/mdtbmw" }),
+    "https://twitter.com/mdtbmw"
+  );
+  assert.equal(
+    buildQrPayload("linkedin", { text: "https://www.linkedin.com/in/mdtbmw" }),
+    "https://www.linkedin.com/in/mdtbmw"
+  );
+  assert.equal(
+    buildQrPayload("instagram", { text: "http://instagram.com/mdtbmw" }),
+    "http://instagram.com/mdtbmw"
+  );
+});
+
+test("social profile urls fix up bare domains and stray @ signs", () => {
+  assert.equal(socialProfileUrl("https://instagram.com", "instagram.com/mdtbmw"), "https://instagram.com/mdtbmw");
+  assert.equal(socialProfileUrl("https://instagram.com", "www.instagram.com/mdtbmw"), "https://www.instagram.com/mdtbmw");
+  assert.equal(socialProfileUrl("https://linkedin.com/in", "linkedin.com/in/mdtbmw"), "https://linkedin.com/in/mdtbmw");
+  assert.equal(socialProfileUrl("https://twitter.com", "@@mdtbmw"), "https://twitter.com/mdtbmw");
+  assert.equal(socialProfileUrl("https://instagram.com", "  @mdtbmw  "), "https://instagram.com/mdtbmw");
+  assert.equal(socialProfileUrl("https://instagram.com", ""), "https://instagram.com");
+  assert.equal(socialProfileUrl("https://instagram.com", "mdtbmw"), "https://instagram.com/mdtbmw");
 });
 
 test("vcard keeps the field order and the literal backslash-n separators", () => {

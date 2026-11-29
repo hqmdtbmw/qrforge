@@ -175,6 +175,23 @@ export function escapeVcardValue(value: string): string {
     .replace(/;/g, "\\;");
 }
 
+// People copy a profile link out of the app as often as they type a
+// handle, so a pasted link has to survive untouched. Before this the
+// social cases just glued the text onto the base URL, so pasting
+// https://instagram.com/mdtbmw gave back
+// https://instagram.com/https://instagram.com/mdtbmw, a dead link.
+// A bare domain like instagram.com/mdtbmw gets its scheme back, and
+// a plain handle still gets the base in front of it.
+export function socialProfileUrl(base: string, raw: string): string {
+  const value = (raw || "").trim().replace(/^@+/, "");
+  if (!value) return base;
+  if (/^https?:\/\//i.test(value)) return value;
+  if (value.toLowerCase().startsWith("www.")) return `https://${value}`;
+  const host = base.replace(/^https?:\/\//i, "");
+  if (value === host || value.startsWith(`${host}/`)) return `https://${value}`;
+  return `${base}/${value}`;
+}
+
 export function buildQrPayload(qrType: QRType, fields: QrFields): string {
   switch (qrType) {
     case "text":
@@ -205,11 +222,11 @@ export function buildQrPayload(qrType: QRType, fields: QrFields): string {
     case "whatsapp":
       return `https://wa.me/${fields.phone || ""}?text=${encodeURIComponent(fields.message || "")}`;
     case "instagram":
-      return `https://instagram.com/${(fields.text || "").replace("@", "")}`;
+      return socialProfileUrl("https://instagram.com", fields.text || "");
     case "twitter":
-      return `https://twitter.com/${(fields.text || "").replace("@", "")}`;
+      return socialProfileUrl("https://twitter.com", fields.text || "");
     case "linkedin":
-      return `https://linkedin.com/in/${fields.text || ""}`;
+      return socialProfileUrl("https://linkedin.com/in", fields.text || "");
     case "vcard":
       return `BEGIN:VCARD\\nVERSION:3.0\\nN:${escapeVcardValue(fields.lastName || "")};${escapeVcardValue(fields.firstName || "")}\\nORG:${escapeVcardValue(fields.org || "")}\\nTITLE:${escapeVcardValue(fields.jobTitle || fields.title || "")}\\nEMAIL:${escapeVcardValue(fields.email || "")}\\nTEL:${escapeVcardValue(fields.phone || "")}\\nURL:${escapeVcardValue(fields.website || "")}\\nADR:;;${escapeVcardValue(fields.address || "")}\\nNOTE:${escapeVcardValue(fields.notes || "")}\\nEND:VCARD`;
     case "social":

@@ -1867,7 +1867,7 @@ export const CreateQRModal: React.FC<CreateQRModalProps> = ({ isOpen, onClose, i
                     type="text"
                     value={fields.text}
                     onChange={(e) => setFields({ ...fields, text: e.target.value })}
-                    placeholder={qrType === 'linkedin' ? "Profile ID" : "@username"}
+                    placeholder={qrType === 'linkedin' ? "Profile ID or profile link" : "@username or profile link"}
                     className="w-full px-3 py-2.5 rounded-xl border border-border focus:ring-2 focus:ring-brand-500/10 focus:border-brand-500 outline-none transition-all bg-card text-xs"
                   />
                 )}
