@@ -331,8 +331,22 @@ test("bank with an unknown standard falls back to plain text", () => {
   );
 });
 
+test("app hands back the store link, the same as a plain link", () => {
+  assert.equal(
+    buildQrPayload("app", { url: "https://apps.apple.com/app/id123456" }),
+    "https://apps.apple.com/app/id123456"
+  );
+  assert.equal(
+    buildQrPayload("app", { url: "https://play.google.com/store/apps/details?id=com.example" }),
+    "https://play.google.com/store/apps/details?id=com.example"
+  );
+  assert.equal(buildQrPayload("app", {}), "");
+  // A stray text field does not leak into an app code, only the url counts.
+  assert.equal(buildQrPayload("app", { text: "hello", url: "https://x.com" }), "https://x.com");
+});
+
 test("an unknown type falls back to text, then url", () => {
-  assert.equal(buildQrPayload("app" as never, { text: "hello", url: "https://x.com" }), "hello");
-  assert.equal(buildQrPayload("app" as never, { url: "https://x.com" }), "https://x.com");
-  assert.equal(buildQrPayload("app" as never, {}), "");
+  assert.equal(buildQrPayload("mystery" as never, { text: "hello", url: "https://x.com" }), "hello");
+  assert.equal(buildQrPayload("mystery" as never, { url: "https://x.com" }), "https://x.com");
+  assert.equal(buildQrPayload("mystery" as never, {}), "");
 });

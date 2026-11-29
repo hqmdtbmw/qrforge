@@ -181,6 +181,11 @@ export function buildQrPayload(qrType: QRType, fields: QrFields): string {
       return fields.text || "";
     case "link":
       return fields.url || "";
+    case "app":
+      // An app code is just the store link, there is no special scheme
+      // for it. The form asks for the App Store or Play Store URL, and
+      // this hands it back as the code, the same as a plain link.
+      return fields.url || "";
     case "phone":
       return `tel:${fields.phone || ""}`;
     case "sms":

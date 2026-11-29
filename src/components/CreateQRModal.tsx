@@ -1757,6 +1757,15 @@ export const CreateQRModal: React.FC<CreateQRModalProps> = ({ isOpen, onClose, i
                     className="w-full px-3 py-2.5 rounded-xl border border-border focus:ring-2 focus:ring-brand-500/10 focus:border-brand-500 outline-none transition-all min-h-[80px] bg-card text-xs"
                   />
                 )}
+                {(qrType === 'link' || qrType === 'app') && (
+                  <input
+                    type="url"
+                    value={fields.url}
+                    onChange={(e) => setFields({ ...fields, url: e.target.value })}
+                    placeholder={qrType === 'app' ? "App Store or Play Store link, like https://apps.apple.com/app/id123456" : "https://example.com"}
+                    className="w-full px-3 py-2.5 rounded-xl border border-border focus:ring-2 focus:ring-brand-500/10 focus:border-brand-500 outline-none transition-all bg-card text-xs"
+                  />
+                )}
                 {qrType === 'wifi' && (
                   <div className="grid grid-cols-1 gap-3">
                     <input
