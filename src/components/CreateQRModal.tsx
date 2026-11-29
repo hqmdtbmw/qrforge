@@ -9,11 +9,12 @@ import {
   Maximize, Minimize, ShieldCheck, LayoutGrid, Save, Clock, Check, Copy,
   Split, Crown, RotateCcw, Landmark, UtensilsCrossed, Workflow,
   PlusCircle, Trash2, GripVertical, CreditCard, Globe, Folder as FolderIcon,
-  Lock, Instagram, Twitter, Linkedin, Facebook, Github
+  Lock, Instagram, Twitter, Linkedin, Facebook, Github, AlertTriangle
 } from 'lucide-react';
 import { QR_TYPES, BANK_STANDARDS, COUNTRIES, QRType, NIGERIA_BANKS } from '../constants/qrTypes';
 import { generateQRDesignSuggestions, suggestQRContent } from '../lib/gemini';
 import { buildQrPayload } from '../lib/qrPayload';
+import { qrTooLongMessage } from '../lib/qrCapacity';
 import { createQRCode, updateQRCode, createCampaign, addVariationToCampaign, subscribeToUserFolders, Folder, subscribeToPlans, recordDownload, checkDownloadLimit, subscribeToUserOrganizations } from '../services/db';
 import { useAuth } from '../AuthContext';
 import { QRPreview, QRPreviewHandle } from './QRPreview';
@@ -429,6 +430,11 @@ export const CreateQRModal: React.FC<CreateQRModalProps> = ({ isOpen, onClose, i
   const previewValue = category === 'dynamic' 
     ? (previewId ? `${window.location.origin}/view/p/${previewId}` : (initialData?.shortId ? `${window.location.origin}/view/${initialData.shortId}` : `${window.location.origin}/view/preview`))
     : content;
+
+  // A warning while typing, before the code is made, when the content is
+  // too long to scan reliably. Dynamic codes check the short link, which
+  // always fits, so this only ever fires for static codes.
+  const tooLongMessage = qrTooLongMessage(previewValue, design.errorCorrectionLevel || 'M');
 
   useEffect(() => {
     setContent(buildQrPayload(qrType, fields) || '');
@@ -1542,6 +1548,12 @@ export const CreateQRModal: React.FC<CreateQRModalProps> = ({ isOpen, onClose, i
                 <div className="absolute top-3 right-3 flex flex-col gap-1.5">
                 </div>
               </div>
+              {tooLongMessage && (
+                <div className="flex gap-2.5 p-3 bg-destructive/5 border border-destructive/20 rounded-2xl">
+                  <AlertTriangle className="w-4 h-4 text-destructive shrink-0 mt-0.5" />
+                  <p className="text-[11px] font-medium text-foreground leading-relaxed">{tooLongMessage}</p>
+                </div>
+              )}
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <section className="space-y-1.5">
@@ -3070,6 +3082,13 @@ export const CreateQRModal: React.FC<CreateQRModalProps> = ({ isOpen, onClose, i
               />
               <div className="absolute inset-0 bg-primary/5 opacity-0 group-hover:opacity-100 transition-opacity rounded-[3rem] pointer-events-none" />
             </motion.div>
+
+            {tooLongMessage && (
+              <div className="flex gap-2.5 p-4 bg-destructive/5 border border-destructive/20 rounded-2xl">
+                <AlertTriangle className="w-4 h-4 text-destructive shrink-0 mt-0.5" />
+                <p className="text-xs font-medium text-foreground leading-relaxed">{tooLongMessage}</p>
+              </div>
+            )}
 
             <div className="bg-card p-6 rounded-3xl border border-border shadow-sm space-y-4">
               <div className="flex items-center justify-between">
