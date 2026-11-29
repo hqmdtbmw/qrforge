@@ -22,6 +22,7 @@ import {
 } from 'firebase/firestore';
 import { db, auth } from '../firebase';
 import { Role } from '../lib/permissions';
+import { getPersistentDeviceId } from '../lib/fingerprint';
 
 export enum OperationType {
   CREATE = 'create',
@@ -154,7 +155,7 @@ export async function createUserProfile(uid: string, email: string, displayName:
   const path = `users/${uid}`;
 
   try {
-    const deviceId = localStorage.getItem('qrforge_device_id') || 'unknown';
+    const deviceId = getPersistentDeviceId();
     
     // Check if deviceId already has an account (Fraud Prevention)
     const q = query(collection(db, 'users'), where('deviceId', '==', deviceId), limit(1));
@@ -527,7 +528,7 @@ export async function checkScanLimit(qrId: string) {
 
 export async function recordDownload(type: string) {
   if (!db) return;
-  const deviceId = localStorage.getItem('qrforge_device_id') || 'unknown';
+  const deviceId = getPersistentDeviceId();
   const path = `system/security/downloads/${deviceId}`;
   
   try {
@@ -558,7 +559,7 @@ export async function recordDownload(type: string) {
 }
 
 export async function checkDownloadLimit(type: string) {
-  const deviceId = localStorage.getItem('qrforge_device_id') || 'unknown';
+  const deviceId = getPersistentDeviceId();
   try {
     const snap = await getDoc(doc(db, 'system', 'security', 'downloads', deviceId));
     if (!snap.exists()) return true;

@@ -1,25 +1,41 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { hashFingerprint } from "../src/lib/fingerprint.ts";
+import { getPersistentDeviceId } from "../src/lib/fingerprint.ts";
 
-test("hashFingerprint turns a short string into a short base36 id", () => {
-  assert.equal(hashFingerprint("abc"), "22ci");
-  assert.equal(hashFingerprint("hello world"), "to5x38");
+// A small stand-in for localStorage, since these tests run in node.
+function fakeStorage() {
+  const store = new Map<string, string>();
+  return {
+    getItem: (key: string) => store.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      store.set(key, value);
+    },
+    removeItem: (key: string) => {
+      store.delete(key);
+    },
+    clear: () => store.clear(),
+  };
+}
+
+test("getPersistentDeviceId makes an id and keeps it for next time", () => {
+  (globalThis as any).localStorage = fakeStorage();
+  const first = getPersistentDeviceId();
+  assert.ok(first.startsWith("dev_"));
+  const second = getPersistentDeviceId();
+  assert.equal(second, first);
+  assert.equal((globalThis as any).localStorage.getItem("qrforge_device_id"), first);
 });
 
-test("hashFingerprint of an empty string is zero", () => {
-  assert.equal(hashFingerprint(""), "0");
+test("getPersistentDeviceId reuses an id that is already stored", () => {
+  (globalThis as any).localStorage = fakeStorage();
+  (globalThis as any).localStorage.setItem("qrforge_device_id", "dev_abc123_xyz");
+  assert.equal(getPersistentDeviceId(), "dev_abc123_xyz");
 });
 
-test("hashFingerprint gives the same answer every time", () => {
-  const signals =
-    "Chrome|120|Windows|10|Pixel|mobile|Google|en-US|1920|1080|24|-60|true|true|true";
-  assert.equal(hashFingerprint(signals), "njaitc");
-  assert.equal(hashFingerprint(signals), hashFingerprint(signals));
-});
-
-test("hashFingerprint changes when one signal changes", () => {
-  const a = hashFingerprint("Chrome|120|Windows|10");
-  const b = hashFingerprint("Chrome|121|Windows|10");
-  assert.notEqual(a, b);
+test("getPersistentDeviceId gives each fresh device a different id", () => {
+  (globalThis as any).localStorage = fakeStorage();
+  const first = getPersistentDeviceId();
+  (globalThis as any).localStorage = fakeStorage();
+  const second = getPersistentDeviceId();
+  assert.notEqual(second, first);
 });
