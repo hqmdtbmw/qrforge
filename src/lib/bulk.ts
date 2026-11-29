@@ -81,25 +81,144 @@ function collectRows(
 // "hello, world" stays one piece of text and is not chopped in half.
 //
 // knownNames remembers names by content, usually from a CSV upload.
-// The modal keeps that map and hands it back here on every edit, so a
-// name stays with its line when the list is reordered, and a deleted
-// line takes its name with it. A name typed on the line itself wins
+// It is the fallback for callers that only have the text: a name
+// stays with its line when the list is reordered, and a deleted line
+// takes its name with it. It cannot survive an edit to the line
+// itself, a fixed typo changes the content the name is filed under,
+// so the modal tracks names per line instead and parses with
+// parseBulkTextWithLineNames. A name typed on the line itself wins
 // over a remembered one.
 export function parseBulkText(
   input: string,
   knownNames?: ReadonlyMap<string, string>,
 ): BulkParseResult {
-  const lines = input.split(/\r?\n/);
+  return parseLines(input.split(/\r?\n/), (_index, content) => knownNames?.get(content));
+}
+
+// The same list, but the names arrive one per line, in line order,
+// the way the modal keeps them. A blank or unnamed line has
+// undefined in its slot, and a name typed after a comma on the line
+// itself still wins over the one in the slot.
+export function parseBulkTextWithLineNames(
+  input: string,
+  lineNames: ReadonlyArray<string | undefined>,
+): BulkParseResult {
+  return parseLines(input.split(/\r?\n/), (index) => lineNames[index]);
+}
+
+function parseLines(
+  lines: string[],
+  nameForLine: (index: number, content: string) => string | undefined,
+): BulkParseResult {
   return collectRows(
-    lines.map((line) => {
+    lines.map((line, index) => {
       const split = splitInlineName(line);
       const content = split.content.trim();
       return {
         content,
-        name: split.name ?? knownNames?.get(content),
+        name: split.name ?? nameForLine(index, content),
       };
     }),
   );
+}
+
+// The modal keeps one name per text line, in line order. When the
+// user edits the textarea I match the new lines against the old ones
+// so each name follows its line: lines that did not change keep their
+// name, a line moved up or down keeps its name, a deleted line drops
+// its name, and a new line starts with none. A line whose text was
+// edited a little, a fixed typo in a URL for example, is matched to
+// the old line it looks most like, so the name survives the edit too.
+// When most of the list is replaced at once there is nothing sensible
+// to match against, so only exact matches carry names then.
+export function reconcileLineNames(
+  prevLines: string[],
+  prevNames: ReadonlyArray<string | undefined>,
+  nextLines: string[],
+): (string | undefined)[] {
+  const nextNames: (string | undefined)[] = new Array(nextLines.length).fill(undefined);
+  const prevTrimmed = prevLines.map((line) => line.trim());
+  const nextTrimmed = nextLines.map((line) => line.trim());
+
+  // Longest common subsequence of the unchanged lines, in order.
+  // This is what makes a reorder and an insert or delete work: the
+  // lines that are still there are found wherever they moved to.
+  const m = prevTrimmed.length;
+  const n = nextTrimmed.length;
+  const lengths: number[][] = Array.from({ length: m + 1 }, () => new Array<number>(n + 1).fill(0));
+  for (let i = m - 1; i >= 0; i--) {
+    for (let j = n - 1; j >= 0; j--) {
+      lengths[i][j] = prevTrimmed[i] === nextTrimmed[j]
+        ? lengths[i + 1][j + 1] + 1
+        : Math.max(lengths[i + 1][j], lengths[i][j + 1]);
+    }
+  }
+  const matchedPrev = new Set<number>();
+  const matchedNext = new Set<number>();
+  let i = 0;
+  let j = 0;
+  while (i < m && j < n) {
+    if (prevTrimmed[i] === nextTrimmed[j]) {
+      matchedPrev.add(i);
+      matchedNext.add(j);
+      nextNames[j] = prevNames[i];
+      i += 1;
+      j += 1;
+    } else if (lengths[i + 1][j] >= lengths[i][j + 1]) {
+      i += 1;
+    } else {
+      j += 1;
+    }
+  }
+
+  // Lines left over on both sides are the edited ones. When there are
+  // only a few, pair each new line with the old line it looks most
+  // like, so a small edit keeps the name. A wholesale paste leaves
+  // too many leftovers to guess at, so those start nameless.
+  const freePrev = [...Array(m).keys()].filter((k) => !matchedPrev.has(k) && prevNames[k]);
+  const freeNext = [...Array(n).keys()].filter((k) => !matchedNext.has(k));
+  if (freePrev.length > 0 && freeNext.length > 0 && freePrev.length <= 32 && freeNext.length <= 32) {
+    const pairs: { prev: number; next: number; score: number }[] = [];
+    for (const p of freePrev) {
+      for (const q of freeNext) {
+        const score = lineSimilarity(prevTrimmed[p], nextTrimmed[q]);
+        if (score >= 0.6) pairs.push({ prev: p, next: q, score });
+      }
+    }
+    pairs.sort((a, b) => b.score - a.score);
+    const usedPrev = new Set<number>();
+    const usedNext = new Set<number>();
+    for (const pair of pairs) {
+      if (usedPrev.has(pair.prev) || usedNext.has(pair.next)) continue;
+      usedPrev.add(pair.prev);
+      usedNext.add(pair.next);
+      nextNames[pair.next] = prevNames[pair.prev];
+    }
+  }
+
+  return nextNames;
+}
+
+function lineSimilarity(a: string, b: string): number {
+  if (a === b) return 1;
+  const longer = Math.max(a.length, b.length);
+  if (longer === 0) return 1;
+  return 1 - levenshtein(a, b) / longer;
+}
+
+function levenshtein(a: string, b: string): number {
+  const prev = Array.from({ length: b.length + 1 }, (_, k) => k);
+  for (let x = 1; x <= a.length; x++) {
+    let corner = prev[0];
+    prev[0] = x;
+    for (let y = 1; y <= b.length; y++) {
+      const old = prev[y];
+      const cost = a[x - 1] === b[y - 1] ? 0 : 1;
+      prev[y] = Math.min(prev[y] + 1, prev[y - 1] + 1, corner + cost);
+      corner = old;
+    }
+  }
+  return prev[b.length];
 }
 
 // Split "content, name" on the first comma, but only when the content
