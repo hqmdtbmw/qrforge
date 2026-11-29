@@ -57,6 +57,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { TemplateGallery } from './TemplateGallery';
 import { PrintOutputModal } from './PrintOutputModal';
 import { PrintSheetModal } from './PrintSheetModal';
+import { downloadCodesAsZip } from '../lib/zipDownload';
 import { CustomDomainWizard } from './CustomDomainWizard';
 import { GlobalSearch } from './GlobalSearch';
 
@@ -90,6 +91,7 @@ export const Dashboard: React.FC<{ onOpenSettings: () => void, onOpenAdmin: () =
   const [newFolderName, setNewFolderName] = useState('');
   const [newFolderColor, setNewFolderColor] = useState('#f97316');
   const [isBulkDownloading, setIsBulkDownloading] = useState(false);
+  const [isZipDownloading, setIsZipDownloading] = useState(false);
   const [editingContentQr, setEditingContentQr] = useState<any>(null);
   const [editContentValue, setEditContentValue] = useState('');
   const [showTrialSelection, setShowTrialSelection] = useState(false);
@@ -357,9 +359,12 @@ export const Dashboard: React.FC<{ onOpenSettings: () => void, onOpenAdmin: () =
     setIsModalOpen(true);
   };
 
-  const handleDownload = async (qr: any) => {
+  // The big 1000px render the single download uses. The zip reuses it,
+  // so every file in the zip is exactly what downloading that code on
+  // its own would give you.
+  const buildQrCodeStyling = (qr: any) => {
     const d = qr.design || {};
-    const qrCode = new QRCodeStyling({
+    return new QRCodeStyling({
       width: 1000,
       height: 1000,
       margin: d.margin ?? 10,
@@ -406,6 +411,10 @@ export const Dashboard: React.FC<{ onOpenSettings: () => void, onOpenAdmin: () =
         color: d.eyeInnerColor || d.fgColor || '#000000'
       }
     });
+  };
+
+  const handleDownload = async (qr: any) => {
+    const qrCode = buildQrCodeStyling(qr);
 
     try {
       await qrCode.download({
@@ -416,6 +425,35 @@ export const Dashboard: React.FC<{ onOpenSettings: () => void, onOpenAdmin: () =
     } catch (error) {
       console.error('Download error:', error);
       toast('Failed to generate download', 'error');
+    }
+  };
+
+  const handleDownloadZip = async () => {
+    if (selectedIds.length === 0 || isZipDownloading) return;
+    const selectedQRs = qrs.filter(qr => selectedIds.includes(qr.id));
+
+    setIsZipDownloading(true);
+    try {
+      toast(`Zipping ${selectedQRs.length} codes...`, 'loading');
+      const result = await downloadCodesAsZip(selectedQRs, async (code) => {
+        const qr = selectedQRs.find(q => q.id === code.id);
+        if (!qr) throw new Error(`could not find ${code.name} any more`);
+        const data = await buildQrCodeStyling(qr).getRawData('png');
+        if (!data) throw new Error(`no image came back for ${code.name}`);
+        return data as Blob;
+      });
+      if (result.skipped.length > 0) {
+        toast(`Saved ${result.saved} of ${selectedQRs.length} codes in one zip, ${result.skipped.join(', ')} could not be rendered`, 'info');
+      } else {
+        toast(`Saved ${result.saved} codes in one zip`, 'success');
+      }
+      setSelectedIds([]);
+      setIsSelectionMode(false);
+    } catch (error) {
+      console.error('Zip download error:', error);
+      toast('Could not make the zip', 'error');
+    } finally {
+      setIsZipDownloading(false);
     }
   };
 
@@ -1166,6 +1204,15 @@ export const Dashboard: React.FC<{ onOpenSettings: () => void, onOpenAdmin: () =
                     >
                       <LayoutGrid className="w-3 h-3" />
                       Sheet
+                    </button>
+
+                    <button
+                      onClick={handleDownloadZip}
+                      disabled={isZipDownloading || selectedIds.length === 0}
+                      className="p-1 sm:p-1.5 bg-secondary text-foreground rounded-lg hover:bg-border transition-all flex items-center gap-1 text-[8px] font-bold uppercase disabled:opacity-50 whitespace-nowrap"
+                    >
+                      {isZipDownloading ? <Loader2 className="w-3 h-3 animate-spin" /> : <Download className="w-3 h-3" />}
+                      Download zip
                     </button>
 
                     <DropdownMenu.Root>
