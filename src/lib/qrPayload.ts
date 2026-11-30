@@ -192,6 +192,22 @@ export function socialProfileUrl(base: string, raw: string): string {
   return `${base}/${value}`;
 }
 
+// A phone number typed the way people write it, with a plus, spaces,
+// dashes, dots or brackets, is not what a link wants. wa.me only takes
+// digits, and a tel: or SMSTO: link breaks on some phones when it holds
+// spaces or brackets. So the number is cleaned up before it goes into
+// the code. A leading plus stays for a plain call or text, and wa.me
+// drops it too, because it wants digits only.
+export function normalizePhoneNumber(value: string): string {
+  const trimmed = (value || "").trim();
+  const plus = trimmed.startsWith("+") ? "+" : "";
+  return plus + trimmed.replace(/[^0-9]/g, "");
+}
+
+export function digitsOnlyPhoneNumber(value: string): string {
+  return (value || "").replace(/[^0-9]/g, "");
+}
+
 export function buildQrPayload(qrType: QRType, fields: QrFields): string {
   switch (qrType) {
     case "text":
@@ -204,9 +220,9 @@ export function buildQrPayload(qrType: QRType, fields: QrFields): string {
       // this hands it back as the code, the same as a plain link.
       return fields.url || "";
     case "phone":
-      return `tel:${fields.phone || ""}`;
+      return `tel:${normalizePhoneNumber(fields.phone || "")}`;
     case "sms":
-      return `SMSTO:${fields.phone || ""}:${fields.message || ""}`;
+      return `SMSTO:${normalizePhoneNumber(fields.phone || "")}:${fields.message || ""}`;
     case "email":
       return `mailto:${fields.email || ""}?subject=${encodeURIComponent(fields.subject || "")}&body=${encodeURIComponent(fields.body || "")}`;
     case "wifi": {
@@ -219,8 +235,17 @@ export function buildQrPayload(qrType: QRType, fields: QrFields): string {
       const passPart = encryption.toLowerCase() === "nopass" ? "" : `P:${password};`;
       return `WIFI:T:${encryption};S:${ssid};${passPart};`;
     }
-    case "whatsapp":
-      return `https://wa.me/${fields.phone || ""}?text=${encodeURIComponent(fields.message || "")}`;
+    case "whatsapp": {
+      const number = digitsOnlyPhoneNumber(fields.phone || "");
+      const message = fields.message || "";
+      // wa.me wants the number as digits only, no plus, no spaces. A
+      // number typed as +234 813 299 6542 used to go straight into the
+      // link and scan to a dead page. And with no message there is no
+      // reason to leave an empty ?text= on the end.
+      return message
+        ? `https://wa.me/${number}?text=${encodeURIComponent(message)}`
+        : `https://wa.me/${number}`;
+    }
     case "instagram":
       return socialProfileUrl("https://instagram.com", fields.text || "");
     case "twitter":

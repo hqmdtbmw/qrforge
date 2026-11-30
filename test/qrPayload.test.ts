@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildPaynowPayload, buildPromptpayPayload, buildQrPayload, buildPixPayload, socialProfileUrl } from "../src/lib/qrPayload.ts";
+import { buildPaynowPayload, buildPromptpayPayload, buildQrPayload, buildPixPayload, digitsOnlyPhoneNumber, normalizePhoneNumber, socialProfileUrl } from "../src/lib/qrPayload.ts";
 import { crc16 } from "../src/lib/utils.ts";
 
 test("text and link pass their field straight through", () => {
@@ -76,6 +76,58 @@ test("whatsapp builds a wa.me link with the message encoded", () => {
     buildQrPayload("whatsapp", { phone: "2348132996542", message: "hello there" }),
     "https://wa.me/2348132996542?text=hello%20there"
   );
+});
+
+test("whatsapp strips the plus, spaces and dashes from the number", () => {
+  assert.equal(
+    buildQrPayload("whatsapp", { phone: "+234 813 299 6542", message: "hi" }),
+    "https://wa.me/2348132996542?text=hi"
+  );
+  assert.equal(
+    buildQrPayload("whatsapp", { phone: "(234) 813-299-6542", message: "hi" }),
+    "https://wa.me/2348132996542?text=hi"
+  );
+  assert.equal(
+    buildQrPayload("whatsapp", { phone: "234.813.299.6542", message: "hi" }),
+    "https://wa.me/2348132996542?text=hi"
+  );
+});
+
+test("whatsapp leaves the text query off when there is no message", () => {
+  assert.equal(
+    buildQrPayload("whatsapp", { phone: "+234 813 299 6542", message: "" }),
+    "https://wa.me/2348132996542"
+  );
+  assert.equal(
+    buildQrPayload("whatsapp", { phone: "2348132996542" }),
+    "https://wa.me/2348132996542"
+  );
+});
+
+test("phone and sms strip spaces and brackets but keep the plus", () => {
+  assert.equal(
+    buildQrPayload("phone", { phone: "+1 234 567 890" }),
+    "tel:+1234567890"
+  );
+  assert.equal(
+    buildQrPayload("sms", { phone: "(234) 813-299-6542", message: "hi" }),
+    "SMSTO:2348132996542:hi"
+  );
+  assert.equal(
+    buildQrPayload("sms", { phone: "+234 813 299 6542", message: "hi" }),
+    "SMSTO:+2348132996542:hi"
+  );
+});
+
+test("phone number helpers clean up the usual ways people type a number", () => {
+  assert.equal(normalizePhoneNumber("+234 813 299 6542"), "+2348132996542");
+  assert.equal(normalizePhoneNumber("(234) 813-299-6542"), "2348132996542");
+  assert.equal(normalizePhoneNumber("2348132996542"), "2348132996542");
+  assert.equal(normalizePhoneNumber(""), "");
+  assert.equal(normalizePhoneNumber("  +1 234 567 890  "), "+1234567890");
+  assert.equal(digitsOnlyPhoneNumber("+234 813 299 6542"), "2348132996542");
+  assert.equal(digitsOnlyPhoneNumber("(234) 813-299-6542"), "2348132996542");
+  assert.equal(digitsOnlyPhoneNumber(""), "");
 });
 
 test("social handles strip a leading @, once", () => {
