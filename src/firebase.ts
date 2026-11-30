@@ -7,16 +7,20 @@ import { getMessaging, isSupported, type Messaging } from 'firebase/messaging';
 // Firebase config comes from environment variables only. Copy .env.example
 // to .env.local and fill in your own Firebase project values. There is no
 // config file in this repo on purpose, so nothing secret can leak into git.
+// import.meta.env exists in the Vite browser build but not when this file
+// is loaded under Node, in the test suite for example, so there I read
+// process.env instead. That keeps the module importable outside the app.
+const env = import.meta.env ?? globalThis.process?.env ?? {};
 const config = {
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY || '',
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || '',
-  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || '',
-  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || '',
-  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || '',
-  appId: import.meta.env.VITE_FIREBASE_APP_ID || '',
+  apiKey: env.VITE_FIREBASE_API_KEY || '',
+  authDomain: env.VITE_FIREBASE_AUTH_DOMAIN || '',
+  projectId: env.VITE_FIREBASE_PROJECT_ID || '',
+  storageBucket: env.VITE_FIREBASE_STORAGE_BUCKET || '',
+  messagingSenderId: env.VITE_FIREBASE_MESSAGING_SENDER_ID || '',
+  appId: env.VITE_FIREBASE_APP_ID || '',
 };
 
-const databaseId = import.meta.env.VITE_FIREBASE_DATABASE_ID || undefined;
+const databaseId = env.VITE_FIREBASE_DATABASE_ID || undefined;
 
 // Check for unauthorized domain in development
 if (typeof window !== 'undefined' && config.authDomain) {
