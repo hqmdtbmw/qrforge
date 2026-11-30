@@ -58,6 +58,7 @@ import { TemplateGallery } from './TemplateGallery';
 import { PrintOutputModal } from './PrintOutputModal';
 import { PrintSheetModal } from './PrintSheetModal';
 import { downloadCodesAsZip } from '../lib/zipDownload';
+import { sortQrs, parseQrSortKey, QR_SORT_OPTIONS, type QrSortKey } from '../lib/qrSort';
 import { CustomDomainWizard } from './CustomDomainWizard';
 import { GlobalSearch } from './GlobalSearch';
 
@@ -73,6 +74,9 @@ export const Dashboard: React.FC<{ onOpenSettings: () => void, onOpenAdmin: () =
   const [searchQuery, setSearchQuery] = useState('');
   const [view, setView] = useState<'grid' | 'list'>(() => {
     return (localStorage.getItem('qrforge_dashboard_view') as 'grid' | 'list') || 'grid';
+  });
+  const [sortKey, setSortKey] = useState<QrSortKey>(() => {
+    return parseQrSortKey(localStorage.getItem('qrforge_dashboard_sort'));
   });
   const [isLoading, setIsLoading] = useState(true);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -215,6 +219,10 @@ export const Dashboard: React.FC<{ onOpenSettings: () => void, onOpenAdmin: () =
   useEffect(() => {
     localStorage.setItem('qrforge_dashboard_view', view);
   }, [view]);
+
+  useEffect(() => {
+    localStorage.setItem('qrforge_dashboard_sort', sortKey);
+  }, [sortKey]);
 
   useEffect(() => {
     if (user) {
@@ -535,6 +543,8 @@ export const Dashboard: React.FC<{ onOpenSettings: () => void, onOpenAdmin: () =
     const matchesFolder = activeFolderId === null || qr.folderId === activeFolderId;
     return matchesSearch && matchesFolder;
   });
+
+  const sortedQrs = sortQrs(filteredQrs, sortKey);
 
   const folderNameById = useMemo(() => {
     const map: Record<string, string> = {};
@@ -1165,6 +1175,19 @@ export const Dashboard: React.FC<{ onOpenSettings: () => void, onOpenAdmin: () =
                       <List className="w-2.5 h-2.5" />
                     </button>
                   </div>
+                  <Select 
+                    value={sortKey}
+                    onValueChange={(value) => setSortKey(parseQrSortKey(value))}
+                  >
+                    <SelectTrigger className="w-auto h-7 gap-2 px-2.5">
+                      <SelectValue placeholder="Sort" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {QR_SORT_OPTIONS.map(option => (
+                        <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
 
                 {isSelectionMode ? (
@@ -1260,7 +1283,7 @@ export const Dashboard: React.FC<{ onOpenSettings: () => void, onOpenAdmin: () =
                 )}
               </div>
 
-              {filteredQrs.length === 0 ? (
+              {sortedQrs.length === 0 ? (
                 <div className="py-12 flex flex-col items-center justify-center text-center space-y-3 opacity-40">
                   <QrCode className="w-12 h-12" />
                   <p className="text-[9px] font-bold uppercase tracking-widest">No assets found</p>
@@ -1270,7 +1293,7 @@ export const Dashboard: React.FC<{ onOpenSettings: () => void, onOpenAdmin: () =
                   "grid gap-2 sm:gap-4",
                   view === 'grid' ? "grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6" : "grid-cols-1"
                 )}>
-                  {filteredQrs.map((qr) => (
+                  {sortedQrs.map((qr) => (
                     <motion.div
                       layout
                       key={qr.id}
