@@ -1,12 +1,42 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildPaynowPayload, buildPromptpayPayload, buildQrPayload, buildPixPayload, digitsOnlyPhoneNumber, normalizePhoneNumber, socialProfileUrl } from "../src/lib/qrPayload.ts";
+import { buildPaynowPayload, buildPromptpayPayload, buildQrPayload, buildPixPayload, digitsOnlyPhoneNumber, normalizePhoneNumber, normalizeUrl, socialProfileUrl } from "../src/lib/qrPayload.ts";
 import { crc16 } from "../src/lib/utils.ts";
 
 test("text and link pass their field straight through", () => {
   assert.equal(buildQrPayload("text", { text: "hello there" }), "hello there");
   assert.equal(buildQrPayload("link", { url: "https://mdtbmw.com" }), "https://mdtbmw.com");
   assert.equal(buildQrPayload("text", {}), "");
+});
+
+test("a link typed without a scheme gets https put in front of it", () => {
+  assert.equal(buildQrPayload("link", { url: "mdtbmw.com" }), "https://mdtbmw.com");
+  assert.equal(buildQrPayload("link", { url: "www.mdtbmw.com/pricing" }), "https://www.mdtbmw.com/pricing");
+  assert.equal(buildQrPayload("link", { url: "  mdtbmw.com  " }), "https://mdtbmw.com");
+  assert.equal(buildQrPayload("link", { url: "http://mdtbmw.com" }), "http://mdtbmw.com");
+  assert.equal(buildQrPayload("link", { url: "" }), "");
+});
+
+test("normalizeUrl leaves schemes and plain text alone", () => {
+  assert.equal(normalizeUrl("https://mdtbmw.com"), "https://mdtbmw.com");
+  assert.equal(normalizeUrl("ftp://files.example.com/x.pdf"), "ftp://files.example.com/x.pdf");
+  assert.equal(normalizeUrl("not a link"), "not a link");
+  assert.equal(normalizeUrl(""), "");
+});
+
+test("an app store link and a file link get the scheme too", () => {
+  assert.equal(
+    buildQrPayload("app", { url: "apps.apple.com/app/id123456" }),
+    "https://apps.apple.com/app/id123456"
+  );
+  assert.equal(
+    buildQrPayload("file", { fileUrl: "example.com/document.pdf" }),
+    "https://example.com/document.pdf"
+  );
+  assert.equal(
+    buildQrPayload("file", { fileUrl: "https://example.com/document.pdf" }),
+    "https://example.com/document.pdf"
+  );
 });
 
 test("phone and sms use the tel and SMSTO formats", () => {

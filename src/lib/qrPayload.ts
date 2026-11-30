@@ -198,6 +198,19 @@ export function socialProfileUrl(base: string, raw: string): string {
 // spaces or brackets. So the number is cleaned up before it goes into
 // the code. A leading plus stays for a plain call or text, and wa.me
 // drops it too, because it wants digits only.
+// A link typed as mdtbmw.com has no scheme, and most phone cameras
+// read a scheme-less code as plain text, not a link you can tap. So a
+// bare address gets https:// put in front of it before it goes into
+// the code. A link that already has a scheme is left alone, and text
+// with spaces in it is not a link at all, so it is left alone too.
+export function normalizeUrl(value: string): string {
+  const trimmed = (value || "").trim();
+  if (!trimmed) return "";
+  if (/^[a-z][a-z0-9+.-]*:/i.test(trimmed)) return trimmed;
+  if (/\s/.test(trimmed)) return trimmed;
+  return `https://${trimmed}`;
+}
+
 export function normalizePhoneNumber(value: string): string {
   const trimmed = (value || "").trim();
   const plus = trimmed.startsWith("+") ? "+" : "";
@@ -213,12 +226,12 @@ export function buildQrPayload(qrType: QRType, fields: QrFields): string {
     case "text":
       return fields.text || "";
     case "link":
-      return fields.url || "";
+      return normalizeUrl(fields.url || "");
     case "app":
       // An app code is just the store link, there is no special scheme
       // for it. The form asks for the App Store or Play Store URL, and
       // this hands it back as the code, the same as a plain link.
-      return fields.url || "";
+      return normalizeUrl(fields.url || "");
     case "phone":
       return `tel:${normalizePhoneNumber(fields.phone || "")}`;
     case "sms":
@@ -257,7 +270,7 @@ export function buildQrPayload(qrType: QRType, fields: QrFields): string {
     case "social":
       return JSON.stringify({ type: "social", profileName: fields.profileName, links: fields.socialLinks });
     case "file":
-      return fields.fileUrl || "";
+      return normalizeUrl(fields.fileUrl || "");
     case "event":
       return `BEGIN:VEVENT\\nSUMMARY:${escapeVcardValue(fields.eventTitle || "")}\\nLOCATION:${escapeVcardValue(fields.location || "")}\\nDESCRIPTION:${escapeVcardValue(fields.description || "")}\\nEND:VEVENT`;
     case "crypto":
