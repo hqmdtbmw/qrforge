@@ -21,28 +21,27 @@ export const ApiDocs: React.FC = () => {
     {
       title: "Authentication",
       icon: <Shield className="w-5 h-5" />,
-      content: "All API requests must include your API key in the `X-API-Key` header. Keep your API key secure and never expose it in client-side code.",
-      code: `curl -H "X-API-Key: YOUR_API_KEY" ${window.location.origin}/api/qrcodes`
+      content: "All API requests use your Firebase ID token in the Authorization header as a Bearer token. Sign in through the app first, then use the token from your session. API keys (qrf_...) can be generated in the app and checked at /api/v1/api-keys/verify, but they do not authorise the QR endpoints yet.",
+      code: `curl -H "Authorization: Bearer YOUR_FIREBASE_ID_TOKEN" ${window.location.origin}/api/v1/qrcodes`
     },
     {
       title: "Create QR Code",
       icon: <Zap className="w-5 h-5" />,
       content: "Generate a new QR code by sending a POST request with the required parameters.",
-      code: `curl -X POST ${window.location.origin}/api/qrcodes \\
-  -H "X-API-Key: YOUR_API_KEY" \\
+      code: `curl -X POST ${window.location.origin}/api/v1/qrcodes \\
+  -H "Authorization: Bearer YOUR_FIREBASE_ID_TOKEN" \\
   -H "Content-Type: application/json" \\
   -d '{
     "name": "My API QR",
-    "type": "dynamic",
-    "qrType": "url",
-    "content": "https://example.com"
+    "content": "https://example.com",
+    "qrType": "url"
   }'`
     },
     {
-      title: "Get Analytics",
+      title: "Get QR Code",
       icon: <Cpu className="w-5 h-5" />,
-      content: "Retrieve scan statistics and location data for a specific QR code.",
-      code: `curl -H "X-API-Key: YOUR_API_KEY" ${window.location.origin}/api/qrcodes/{id}/analytics`
+      content: "Retrieve a single QR code. The response includes its scan stats, total scans and last scan time. List all of your codes with GET /api/v1/qrcodes.",
+      code: `curl -H "Authorization: Bearer YOUR_FIREBASE_ID_TOKEN" ${window.location.origin}/api/v1/qrcodes/{id}`
     }
   ];
 

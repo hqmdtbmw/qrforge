@@ -10,6 +10,7 @@ I built this because every QR tool I tried was either ugly, locked behind a payw
 - Print sheet: pick your codes, choose A4 or US Letter and a code size, and print a page of codes with the name under each one. It works with no server at all, and one code can fill a whole page when every table needs the same code. I added a download zip button to the selection toolbar too, so I can grab every code I picked as PNGs in one zip instead of saving them one by one.
 - I can sort the codes on the dashboard by newest, oldest, name or most scanned, and the choice I pick is still there when I come back.
 - Dynamic QR codes: change the destination any time after printing, without reprinting.
+- GS1 Digital Link (new, 1 Dec 2026): build and validate product QR codes for GS1 Sunrise 2027, GTIN with its check digit, batch, serial, production, best before and expiry dates, plus a readiness check. See `src/lib/gs1.ts` and `QRForge-2027-PLAN.md`.
 - Every kind of code: URL, WiFi, vCard, text, email, SMS, app store links, and more.
 - Bulk creation: upload a list, get a zip of codes. A CSV second column names each code, and so does typing a name after a comma on a pasted line, like `https://example.com, My Site`. The names stick to their lines even if you edit the list or move lines around.
 - Scan analytics: scans over time, countries, devices, browsers, and campaigns. I can also download the scans I am looking at as a CSV, straight from the browser, with the date range in the file name.

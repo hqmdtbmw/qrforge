@@ -134,7 +134,6 @@ export const LandingPage: React.FC<{
   const handleDownloadDemo = async () => {
     // Fraud Prevention: Check local storage and device ID
     const downloads = parseInt(localStorage.getItem('qrforge_demo_downloads') || '0');
-    const deviceId = localStorage.getItem('qrforge_device_id') || 'unknown';
     
     if (downloads >= 1) {
       toast('Demo download limit reached (1 per device). Sign up for more!', 'error');
